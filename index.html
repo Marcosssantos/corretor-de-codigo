@@ -98,12 +98,11 @@
         // Bug detection patterns for different languages
         const bugPatterns = {
             javascript: [
-                { pattern: /var\s+\w+/g, message: "Use 'let' ou 'const' ao invés de 'var'", severity: "warning" },
-                { pattern: /==(?!=)/g, message: "Use '===' ao invés de '==' para comparação estrita", severity: "warning" },
-                { pattern: /console\.log\(/g, message: "Remova console.log() antes da produção", severity: "info" },
+                { pattern: /var\s+\w+/g, message: "Use 'let' ou 'const' ao invés de 'var'", severity: "warning" },   
+                { pattern: /console.log\ }/g, message: "Remova console.log() antes da produção", severity: "info" },
                 { pattern: /function\s*\(\s*\)\s*\{[^}]*\}/g, message: "Função vazia detectada", severity: "warning" },
                 { pattern: /\w+\s*=\s*undefined/g, message: "Atribuição explícita de 'undefined' pode ser desnecessária", severity: "info" }
-            ],
+                        ],
             python: [
                 { pattern: /except:/g, message: "Evite 'except:' genérico, especifique o tipo de exceção", severity: "warning" },
                 { pattern: /print\(/g, message: "Considere usar logging ao invés de print()", severity: "info" },
@@ -450,10 +449,7 @@
         }
 
         // Initialize on page load
-        document.addEventListener('DOMContentLoaded', function() {
-            initializeDataSdk();
-            onConfigChange(defaultConfig);
-        });
+        document.addEventListener('DOMContentLoaded',);
     </script>
- <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'99f2fe7b23272d34',t:'MTc2MzI1NDIyNS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
-</html>
+ <script>;let a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){let a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{let e=document.onreadystatechange||function();document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+ </html>
