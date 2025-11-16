@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="pt-BR" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema Detector de Falhas em Código</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+        body {
+            box-sizing: border-box;
+        }
+        .bug-highlight {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-left: 4px solid #ef4444;
+            padding: 8px;
+            margin: 4px 0;
+        }
+        .loading-spinner {
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full bg-gradient-to-br from-blue-50 to-indigo-100 font-sans">
+  <div class="min-h-full flex flex-col">
+   <header class="bg-white shadow-sm border-b border-gray-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+     <h1 id="app-title" class="text-3xl font-bold text-gray-900">Sistema Detector de Falhas em Código</h1>
+     <p class="mt-2 text-gray-600">Identifique e corrija bugs no seu código automaticamente</p>
+    </div>
+   </header>
+   <main class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8"><!-- Input Section -->
+     <div class="bg-white rounded-lg shadow-md p-6">
+      <h2 class="text-xl font-semibold text-gray-800 mb-4">📝 Cole seu código aqui</h2>
+      <form id="code-form" class="space-y-4">
+       <div><label for="language-select" class="block text-sm font-medium text-gray-700 mb-2">Linguagem de Programação</label> <select id="language-select" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"> <option value="javascript">JavaScript</option> <option value="python">Python</option> <option value="java">Java</option> <option value="cpp">C++</option> <option value="html">HTML</option> <option value="css">CSS</option> </select>
+       </div>
+       <div><label for="code-input" class="block text-sm font-medium text-gray-700 mb-2">Código para Análise</label> <textarea id="code-input" rows="12" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm" placeholder="Cole seu código aqui para análise..."></textarea>
+       </div><button type="submit" id="analyze-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-md transition-colors duration-200 flex items-center justify-center"> <span id="analyze-text">Analisar Código</span>
+        <div id="loading-spinner" class="loading-spinner ml-2 hidden"></div></button>
+      </form>
+     </div><!-- Results Section -->
+     <div class="bg-white rounded-lg shadow-md p-6">
+      <h2 class="text-xl font-semibold text-gray-800 mb-4">🔍 Resultados da Análise</h2>
+      <div id="results-container" class="space-y-4">
+       <div class="text-center text-gray-500 py-8">
+        <div class="text-4xl mb-2">
+         🔍
+        </div>
+        <p>Cole seu código e clique em "Analisar" para encontrar possíveis falhas</p>
+       </div>
+      </div>
+     </div>
+    </div><!-- Analysis History -->
+    <div class="mt-8 bg-white rounded-lg shadow-md p-6">
+     <h2 class="text-xl font-semibold text-gray-800 mb-4">📊 Histórico de Análises</h2>
+     <div id="history-container" class="space-y-3">
+      <div class="text-center text-gray-500 py-4">
+       <p>Nenhuma análise realizada ainda</p>
+      </div>
+     </div>
+    </div>
+   </main>
+   <footer class="bg-gray-50 border-t border-gray-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+     <p id="footer-text" class="text-center text-gray-600">Encontre e corrija bugs no seu código facilmente</p>
+    </div>
+   </footer>
+  </div>
+  <script>
+        // Default configuration
+        const defaultConfig = {
+            app_title: "Sistema Detector de Falhas em Código",
+            submit_button_text: "Analisar Código",
+            footer_text: "Encontre e corrija bugs no seu código facilmente",
+            primary_color: "#3b82f6",
+            secondary_color: "#ffffff",
+            text_color: "#1f2937",
+            accent_color: "#ef4444",
+            background_color: "#f8fafc"
+        };
+
+        let analysisHistory = [];
+        let recordCount = 0;
+
+        // Bug detection patterns for different languages
+        const bugPatterns = {
+            javascript: [
+                { pattern: /var\s+\w+/g, message: "Use 'let' ou 'const' ao invés de 'var'", severity: "warning" },
+                { pattern: /==(?!=)/g, message: "Use '===' ao invés de '==' para comparação estrita", severity: "warning" },
+                { pattern: /console\.log\(/g, message: "Remova console.log() antes da produção", severity: "info" },
+                { pattern: /function\s*\(\s*\)\s*\{[^}]*\}/g, message: "Função vazia detectada", severity: "warning" },
+                { pattern: /\w+\s*=\s*undefined/g, message: "Atribuição explícita de 'undefined' pode ser desnecessária", severity: "info" }
+            ],
+            python: [
+                { pattern: /except:/g, message: "Evite 'except:' genérico, especifique o tipo de exceção", severity: "warning" },
+                { pattern: /print\(/g, message: "Considere usar logging ao invés de print()", severity: "info" },
+                { pattern: /==\s*True/g, message: "Use 'if variable:' ao invés de '== True'", severity: "warning" },
+                { pattern: /len\(\w+\)\s*==\s*0/g, message: "Use 'if not variable:' ao invés de 'len(variable) == 0'", severity: "info" }
+            ],
+            java: [
+                { pattern: /System\.out\.print/g, message: "Considere usar um logger ao invés de System.out", severity: "info" },
+                { pattern: /catch\s*\(\s*Exception\s+\w+\s*\)/g, message: "Evite capturar Exception genérica", severity: "warning" },
+                { pattern: /==\s*null/g, message: "Considere usar Objects.equals() para comparações null-safe", severity: "info" }
+            ],
+            html: [
+                { pattern: /<img(?![^>]*alt=)/g, message: "Tag <img> sem atributo 'alt' para acessibilidade", severity: "warning" },
+                { pattern: /<[^>]*\son\w+\s*=/g, message: "Evite event handlers inline, use JavaScript separado", severity: "info" },
+                { pattern: /<script[^>]*>[^<]*<\/script>/g, message: "Considere mover JavaScript para arquivo externo", severity: "info" }
+            ],
+            css: [
+                { pattern: /!important/g, message: "Evite usar '!important', melhore a especificidade", severity: "warning" },
+                { pattern: /font-size:\s*\d+px/g, message: "Considere usar unidades relativas (em, rem) ao invés de px", severity: "info" },
+                { pattern: /#[0-9a-fA-F]{3,6}(?![0-9a-fA-F])/g, message: "Cor hardcoded detectada, considere usar variáveis CSS", severity: "info" }
+            ],
+            cpp: [
+                { pattern: /using namespace std;/g, message: "Evite 'using namespace std;' em headers", severity: "warning" },
+                { pattern: /malloc\(/g, message: "Prefira 'new' ao invés de 'malloc' em C++", severity: "warning" },
+                { pattern: /printf\(/g, message: "Considere usar std::cout ao invés de printf", severity: "info" }
+            ]
+        };
+
+        // Data SDK handler
+        const dataHandler = {
+            onDataChanged(data) {
+                analysisHistory = data;
+                recordCount = data.length;
+                renderHistory();
+            }
+        };
+
+        // Initialize Data SDK
+        async function initializeDataSdk() {
+            if (window.dataSdk) {
+                const result = await window.dataSdk.init(dataHandler);
+                if (!result.isOk) {
+                    console.error("Failed to initialize Data SDK");
+                }
+            }
+        }
+
+        // Analyze code function
+        function analyzeCode(code, language) {
+            const patterns = bugPatterns[language] || [];
+            const bugs = [];
+            
+            patterns.forEach(({ pattern, message, severity }) => {
+                const matches = code.match(pattern);
+                if (matches) {
+                    matches.forEach(match => {
+                        const lineNumber = code.substring(0, code.indexOf(match)).split('\n').length;
+                        bugs.push({
+                            line: lineNumber,
+                            code: match,
+                            message,
+                            severity,
+                            type: getIssueType(message)
+                        });
+                    });
+                }
+            });
+
+            // Additional syntax checks
+            if (language === 'javascript') {
+                const braceCount = (code.match(/\{/g) || []).length - (code.match(/\}/g) || []).length;
+                if (braceCount !== 0) {
+                    bugs.push({
+                        line: 'N/A',
+                        code: 'Syntax',
+                        message: 'Chaves desbalanceadas detectadas',
+                        severity: 'error',
+                        type: 'Syntax Error'
+                    });
+                }
+            }
+
+            return bugs;
+        }
+
+        function getIssueType(message) {
+            if (message.includes('console.log') || message.includes('print')) return 'Debug Code';
+            if (message.includes('var') || message.includes('==')) return 'Best Practice';
+            if (message.includes('alt') || message.includes('acessibilidade')) return 'Accessibility';
+            if (message.includes('Exception') || message.includes('except')) return 'Error Handling';
+            return 'Code Quality';
+        }
+
+        function getSeverityColor(severity) {
+            switch (severity) {
+                case 'error': return 'text-red-600 bg-red-50';
+                case 'warning': return 'text-yellow-600 bg-yellow-50';
+                case 'info': return 'text-blue-600 bg-blue-50';
+                default: return 'text-gray-600 bg-gray-50';
+            }
+        }
+
+        function getSeverityIcon(severity) {
+            switch (severity) {
+                case 'error': return '🚨';
+                case 'warning': return '⚠️';
+                case 'info': return 'ℹ️';
+                default: return '📝';
+            }
+        }
+
+        // Render analysis results
+        function renderResults(bugs, language) {
+            const container = document.getElementById('results-container');
+            
+            if (bugs.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-green-600 py-8">
+                        <div class="text-4xl mb-2">✅</div>
+                        <p class="font-medium">Nenhuma falha detectada!</p>
+                        <p class="text-sm text-gray-600 mt-1">Seu código ${language} parece estar bem estruturado.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const bugsByType = bugs.reduce((acc, bug) => {
+                if (!acc[bug.type]) acc[bug.type] = [];
+                acc[bug.type].push(bug);
+                return acc;
+            }, {});
+
+            let resultsHTML = `
+                <div class="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+                    <h3 class="font-semibold text-red-800 mb-2">🐛 ${bugs.length} problema(s) encontrado(s)</h3>
+                    <div class="text-sm text-red-700">
+                        Erros: ${bugs.filter(b => b.severity === 'error').length} | 
+                        Avisos: ${bugs.filter(b => b.severity === 'warning').length} | 
+                        Informações: ${bugs.filter(b => b.severity === 'info').length}
+                    </div>
+                </div>
+            `;
+
+            Object.entries(bugsByType).forEach(([type, typeBugs]) => {
+                resultsHTML += `
+                    <div class="mb-4">
+                        <h4 class="font-medium text-gray-800 mb-2">${type} (${typeBugs.length})</h4>
+                        <div class="space-y-2">
+                `;
+                
+                typeBugs.forEach(bug => {
+                    resultsHTML += `
+                        <div class="p-3 border border-gray-200 rounded-md ${getSeverityColor(bug.severity)}">
+                            <div class="flex items-start space-x-2">
+                                <span class="text-lg">${getSeverityIcon(bug.severity)}</span>
+                                <div class="flex-1">
+                                    <p class="font-medium text-sm">${bug.message}</p>
+                                    <div class="mt-1 text-xs text-gray-600">
+                                        <span>Linha: ${bug.line}</span>
+                                        ${bug.code !== 'Syntax' ? `<span class="ml-2 font-mono bg-gray-100 px-1 rounded">${bug.code}</span>` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                resultsHTML += `
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = resultsHTML;
+        }
+
+        // Render history
+        function renderHistory() {
+            const container = document.getElementById('history-container');
+            
+            if (analysisHistory.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-500 py-4">
+                        <p>Nenhuma análise realizada ainda</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const sortedHistory = [...analysisHistory].sort((a, b) => new Date(b.analysis_date) - new Date(a.analysis_date));
+            
+            let historyHTML = '';
+            sortedHistory.forEach(analysis => {
+                const date = new Date(analysis.analysis_date).toLocaleString('pt-BR');
+                const statusColor = analysis.bugs_found === 0 ? 'text-green-600' : 'text-red-600';
+                const statusIcon = analysis.bugs_found === 0 ? '✅' : '🐛';
+                
+                historyHTML += `
+                    <div class="flex items-center justify-between p-3 border border-gray-200 rounded-md hover:bg-gray-50">
+                        <div class="flex items-center space-x-3">
+                            <span class="text-lg">${statusIcon}</span>
+                            <div>
+                                <p class="font-medium text-gray-800">${analysis.language.toUpperCase()}</p>
+                                <p class="text-sm text-gray-600">${date}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-medium ${statusColor}">${analysis.bugs_found} problema(s)</p>
+                            <p class="text-xs text-gray-500">${analysis.status}</p>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = historyHTML;
+        }
+
+        // Form submission handler
+        document.getElementById('code-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            if (recordCount >= 999) {
+                alert("Limite máximo de 999 análises atingido. Por favor, exclua algumas análises primeiro.");
+                return;
+            }
+            
+            const code = document.getElementById('code-input').value.trim();
+            const language = document.getElementById('language-select').value;
+            
+            if (!code) {
+                alert('Por favor, cole o código para análise.');
+                return;
+            }
+            
+            // Show loading state
+            const analyzeBtn = document.getElementById('analyze-btn');
+            const analyzeText = document.getElementById('analyze-text');
+            const loadingSpinner = document.getElementById('loading-spinner');
+            
+            analyzeBtn.disabled = true;
+            analyzeText.textContent = 'Analisando...';
+            loadingSpinner.classList.remove('hidden');
+            
+            // Simulate analysis delay
+            setTimeout(async () => {
+                const bugs = analyzeCode(code, language);
+                renderResults(bugs, language);
+                
+                // Save to Data SDK
+                if (window.dataSdk) {
+                    const analysisData = {
+                        id: Date.now().toString(),
+                        code: code.substring(0, 200) + (code.length > 200 ? '...' : ''),
+                        language: language,
+                        bugs_found: bugs.length,
+                        analysis_date: new Date().toISOString(),
+                        status: bugs.length === 0 ? 'Sem problemas' : `${bugs.length} problema(s) encontrado(s)`
+                    };
+                    
+                    const result = await window.dataSdk.create(analysisData);
+                    if (!result.isOk) {
+                        console.error('Failed to save analysis');
+                    }
+                }
+                
+                // Reset loading state
+                analyzeBtn.disabled = false;
+                analyzeText.textContent = defaultConfig.submit_button_text;
+                loadingSpinner.classList.add('hidden');
+            }, 1500);
+        });
+
+        // Element SDK configuration
+        async function onConfigChange(config) {
+            document.getElementById('app-title').textContent = config.app_title || defaultConfig.app_title;
+            document.getElementById('analyze-text').textContent = config.submit_button_text || defaultConfig.submit_button_text;
+            document.getElementById('footer-text').textContent = config.footer_text || defaultConfig.footer_text;
+            
+            // Apply colors
+            const primaryColor = config.primary_color || defaultConfig.primary_color;
+            const secondaryColor = config.secondary_color || defaultConfig.secondary_color;
+            const textColor = config.text_color || defaultConfig.text_color;
+            const accentColor = config.accent_color || defaultConfig.accent_color;
+            const backgroundColor = config.background_color || defaultConfig.background_color;
+            
+            document.body.style.background = `linear-gradient(to bottom right, ${backgroundColor}, ${primaryColor}20)`;
+            document.getElementById('analyze-btn').style.backgroundColor = primaryColor;
+            document.getElementById('app-title').style.color = textColor;
+        }
+
+        // Initialize Element SDK
+        if (window.elementSdk) {
+            window.elementSdk.init({
+                defaultConfig,
+                onConfigChange,
+                mapToCapabilities: (config) => ({
+                    recolorables: [
+                        {
+                            get: () => config.primary_color || defaultConfig.primary_color,
+                            set: (value) => {
+                                config.primary_color = value;
+                                window.elementSdk.setConfig({ primary_color: value });
+                            }
+                        },
+                        {
+                            get: () => config.secondary_color || defaultConfig.secondary_color,
+                            set: (value) => {
+                                config.secondary_color = value;
+                                window.elementSdk.setConfig({ secondary_color: value });
+                            }
+                        },
+                        {
+                            get: () => config.text_color || defaultConfig.text_color,
+                            set: (value) => {
+                                config.text_color = value;
+                                window.elementSdk.setConfig({ text_color: value });
+                            }
+                        },
+                        {
+                            get: () => config.accent_color || defaultConfig.accent_color,
+                            set: (value) => {
+                                config.accent_color = value;
+                                window.elementSdk.setConfig({ accent_color: value });
+                            }
+                        },
+                        {
+                            get: () => config.background_color || defaultConfig.background_color,
+                            set: (value) => {
+                                config.background_color = value;
+                                window.elementSdk.setConfig({ background_color: value });
+                            }
+                        }
+                    ],
+                    borderables: [],
+                    fontEditable: undefined,
+                    fontSizeable: undefined
+                }),
+                mapToEditPanelValues: (config) => new Map([
+                    ["app_title", config.app_title || defaultConfig.app_title],
+                    ["submit_button_text", config.submit_button_text || defaultConfig.submit_button_text],
+                    ["footer_text", config.footer_text || defaultConfig.footer_text]
+                ])
+            });
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeDataSdk();
+            onConfigChange(defaultConfig);
+        });
+    </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'99f2fe7b23272d34',t:'MTc2MzI1NDIyNS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
